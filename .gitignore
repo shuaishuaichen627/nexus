@@ -13,10 +13,12 @@ build/
 .ruff_cache/
 .idea/
 .vscode/
+.cursor/
 
 gateway/.env
 nexus_audit.log
 var/
+data/chroma_rag/
 
 # Local binaries & dev tunnel / verify artifacts (regenerate anytime)
 tools/cloudflared.exe

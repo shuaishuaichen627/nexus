@@ -42,6 +42,16 @@ try {
     Write-Host "WARN: $($_.Exception.Message)" -ForegroundColor Yellow
 }
 
+$httpPush = python -c "from core.config import get_settings; get_settings.cache_clear(); print('true' if get_settings().feishu_http_webhook_enabled else 'false')" 2>$null
+Write-Host "`n=== Feishu HTTP push (NEXUS_FEISHU_HTTP_WEBHOOK_ENABLED) ===" -ForegroundColor Cyan
+if ($httpPush -eq 'false') {
+    Write-Host "OFF (default). Use long-connection + python scripts/feishu_ws_worker.py; remove Request URL in Feishu console or set env to true for HTTP mode." -ForegroundColor Yellow
+} elseif ($httpPush -eq 'true') {
+    Write-Host "ON — cloudflared / public URL required for Feishu Request URL." -ForegroundColor Green
+} else {
+    Write-Host "Could not read setting." -ForegroundColor Yellow
+}
+
 Write-Host "`n=== cloudflared process ===" -ForegroundColor Cyan
 $p = Get-Process -Name "cloudflared" -ErrorAction SilentlyContinue
 if ($p) {
@@ -51,10 +61,12 @@ if ($p) {
 }
 
 Write-Host "`n=== Public URL (tools\.last_feishu_request_url.txt) ===" -ForegroundColor Cyan
-$urlFile = Join-Path $repoRoot "tools\.last_feishu_request_url.txt"
-if (-not (Test-Path $urlFile)) {
+if ($httpPush -ne 'true') {
+    Write-Host "SKIP public URL probe (HTTP webhook disabled)." -ForegroundColor Yellow
+} elseif (-not (Test-Path (Join-Path $repoRoot "tools\.last_feishu_request_url.txt"))) {
     Write-Host "MISSING: run scripts\feishu_tunnel.ps1 once; it writes the Feishu Request URL here." -ForegroundColor Yellow
 } else {
+    $urlFile = Join-Path $repoRoot "tools\.last_feishu_request_url.txt"
     $feishuUrl = (Get-Content $urlFile -Raw).Trim()
     Write-Host "Saved: $feishuUrl"
     if ($feishuUrl -match '^https://') {
@@ -86,8 +98,8 @@ if ($cred) { Write-Host $cred } else { Write-Host "WARN: could not load Settings
 Write-Host "Long-connection: run python scripts/feishu_ws_worker.py (or scripts\feishu_ws_start.ps1) together with python main.py."
 Write-Host "Tunnel / cloudflared is not required for receiving events via long-connection."
 
-Write-Host "`n=== Feishu HTTP push checklist (only if Request URL mode, not long-connection) ===" -ForegroundColor Cyan
+Write-Host "`n=== Feishu HTTP push checklist (only if NEXUS_FEISHU_HTTP_WEBHOOK_ENABLED=true) ===" -ForegroundColor Cyan
 Write-Host '1. Request URL = https://....trycloudflare.com/webhook/feishu — Save in Feishu console.'
 Write-Host '2. Restarting cloudflared changes hostname; update console every time.'
 Write-Host '3. Keep python main.py and cloudflared running; do not sleep the PC.'
-Write-Host '4. If you use long-connection in console, skip HTTP URL; otherwise Feishu may show app not online for HTTP.'
+Write-Host '4. Default is long-connection: leave Request URL empty in Feishu or expect HTTP probe failures.'

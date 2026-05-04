@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nexus 知识库上传</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --card: #1a2332;
+      --muted: #8b9cb3;
+      --text: #e8eef7;
+      --accent: #3d8bfd;
+      --ok: #3ecf8e;
+      --err: #ff6b6b;
+      --border: #2a3544;
+      --radius: 12px;
+      --font: system-ui, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; font-family: var(--font);
+      background: radial-gradient(1200px 600px at 10% -10%, #1c2a44 0%, var(--bg) 55%);
+      color: var(--text); padding: 2rem 1rem 3rem;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; }
+    h1 { font-weight: 650; letter-spacing: -0.02em; margin: 0 0 0.35rem; font-size: 1.65rem; }
+    .sub { color: var(--muted); font-size: 0.95rem; margin-bottom: 1.5rem; line-height: 1.5; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 1.25rem 1.35rem; margin-bottom: 1rem;
+      box-shadow: 0 12px 40px rgba(0,0,0,.25);
+    }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 0.35rem; }
+    input[type="text"], input[type="password"] {
+      width: 100%; padding: 0.65rem 0.75rem; border-radius: 8px;
+      border: 1px solid var(--border); background: #121a26; color: var(--text);
+      font-size: 0.95rem;
+    }
+    input:focus { outline: 2px solid rgba(61,139,253,.35); border-color: var(--accent); }
+    .drop {
+      border: 2px dashed var(--border); border-radius: var(--radius);
+      padding: 2rem 1rem; text-align: center; color: var(--muted);
+      cursor: pointer; transition: border-color .2s, background .2s;
+      margin-top: 0.75rem;
+    }
+    .drop:hover, .drop.drag { border-color: var(--accent); background: rgba(61,139,253,.06); color: var(--text); }
+    .drop strong { display: block; margin-bottom: 0.35rem; color: var(--text); }
+    .row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; margin-top: 1rem; }
+    button {
+      appearance: none; border: 0; border-radius: 9px; padding: 0.6rem 1.1rem;
+      font-weight: 600; font-size: 0.92rem; cursor: pointer;
+      background: linear-gradient(180deg, #4a9dff, var(--accent)); color: #fff;
+      box-shadow: 0 4px 14px rgba(61,139,253,.35);
+    }
+    button:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+    button.secondary { background: #2a3544; box-shadow: none; color: var(--text); }
+    #out {
+      font-family: ui-monospace, Consolas, monospace; font-size: 0.82rem;
+      white-space: pre-wrap; background: #121a26; border-radius: 8px;
+      padding: 1rem; border: 1px solid var(--border); min-height: 4rem; color: #c5d4ea;
+    }
+    .ok { color: var(--ok); }
+    .err { color: var(--err); }
+    .hint { font-size: 0.8rem; color: var(--muted); margin-top: 0.75rem; line-height: 1.45; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>知识库上传</h1>
+    <p class="sub">支持 PDF / Word；可多选批量上传。JWT 用于标识上传者（<code>uploaded_by</code>）并防止匿名写库，生产环境应保留。本页可将 token <strong>保存在本浏览器</strong>（localStorage），或配置 .env 共享密钥后用下方「密钥换票」省去手抄。持久化时 Chroma 会<strong>原地更新</strong> <code>chroma.sqlite3</code>；成功响应里的 <code>collection_total_chunks</code> 可与「查询已入库条数」对照。</p>
+
+    <div class="card">
+      <label for="base">API 根地址</label>
+      <input id="base" type="text" value="" placeholder="https://你的域名 或 http://127.0.0.1:8001" />
+      <p class="hint">留空则使用当前页面的 origin（须与打开上传页的域名一致，否则 localStorage / 换票不可用）。</p>
+    </div>
+
+    <div class="card">
+      <label for="jwt">Bearer JWT（或下方密钥换票后自动填入）</label>
+      <input id="jwt" type="password" autocomplete="off" placeholder="粘贴 access token，或使用下方「密钥换票」" />
+      <div class="row">
+        <button type="button" class="secondary" id="btnSaveJwt">保存到本浏览器</button>
+        <button type="button" class="secondary" id="btnClearJwt">清除本机保存</button>
+        <button type="button" class="secondary" id="btnStats">查询已入库条数</button>
+      </div>
+      <p class="hint">仅同源页面可读写；共用电脑勿勾选长期保存敏感 token。</p>
+    </div>
+
+    <div class="card">
+      <label for="uiSecret">上传页共享密钥（可选，与 <code>NEXUS_KNOWLEDGE_UPLOAD_UI_SHARED_SECRET</code> 一致）</label>
+      <input id="uiSecret" type="password" autocomplete="off" placeholder="配置了 .env 后在此输入，点击换票" />
+      <div class="row" style="margin-top:0.75rem">
+        <button type="button" id="btnUiToken">换取 JWT 并保存</button>
+      </div>
+      <p class="hint">等价于命令行 <code>python scripts/issue_jwt.py</code>；未配置服务端密钥时换票会提示 503。完整账号登录（SSO）需另行对接，本页不替代企业 IAM。</p>
+    </div>
+
+    <div class="card">
+      <label for="tags">标签（可选，逗号分隔，批量上传时作用于每个成功入库的文档）</label>
+      <input id="tags" type="text" placeholder="例如：制度,2025Q1,内部" />
+    </div>
+
+    <div class="card">
+      <label>上传文件（可多选）</label>
+      <div class="drop" id="drop" tabindex="0">
+        <strong>拖拽 PDF / Word 到此处（可多文件）</strong>
+        或点击选择文件
+      </div>
+      <input type="file" id="file" multiple accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden />
+      <div class="row">
+        <button type="button" id="btnUp" disabled>单文件上传</button>
+        <button type="button" id="btnBatch" disabled>批量上传</button>
+        <span id="fname" class="hint"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <label>响应</label>
+      <div id="out">（尚无请求）</div>
+    </div>
+  </div>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const baseInput = $("base");
+    const jwtInput = $("jwt");
+    const drop = $("drop");
+    const fileInput = $("file");
+    const btnUp = $("btnUp");
+    const btnStats = $("btnStats");
+    const out = $("out");
+    const fname = $("fname");
+    const tagsInput = $("tags");
+    const btnBatch = $("btnBatch");
+    const btnSaveJwt = $("btnSaveJwt");
+    const btnClearJwt = $("btnClearJwt");
+    const btnUiToken = $("btnUiToken");
+    const uiSecret = $("uiSecret");
+    const LS_JWT = "nexus_knowledge_jwt";
+    let selectedFiles = [];
+
+    function apiRoot() {
+      const b = (baseInput.value || "").trim();
+      return b.replace(/\/+$/, "") || window.location.origin;
+    }
+    function authHeaders() {
+      const t = (jwtInput.value || "").trim();
+      if (!t) throw new Error("请先填写 JWT");
+      return { "Authorization": "Bearer " + t };
+    }
+    function log(msg, cls) {
+      out.textContent = msg;
+      out.className = cls || "";
+    }
+
+    function persistJwtToStorage() {
+      const t = (jwtInput.value || "").trim();
+      if (t) localStorage.setItem(LS_JWT, t);
+      else localStorage.removeItem(LS_JWT);
+    }
+
+    function loadJwtFromStorage() {
+      try {
+        const v = localStorage.getItem(LS_JWT);
+        if (v) jwtInput.value = v;
+      } catch (_) {}
+    }
+
+    loadJwtFromStorage();
+
+    btnSaveJwt.addEventListener("click", () => {
+      persistJwtToStorage();
+      log("已保存到本浏览器 localStorage（同源）。", "ok");
+    });
+    btnClearJwt.addEventListener("click", () => {
+      try { localStorage.removeItem(LS_JWT); } catch (_) {}
+      jwtInput.value = "";
+      log("已清除本机保存的 JWT。", "ok");
+    });
+
+    btnUiToken.addEventListener("click", async () => {
+      const secret = (uiSecret.value || "").trim();
+      if (!secret) {
+        log("请填写上传页共享密钥（.env 中 NEXUS_KNOWLEDGE_UPLOAD_UI_SHARED_SECRET）。", "err");
+        return;
+      }
+      log("正在换票…", "");
+      try {
+        const r = await fetch(apiRoot() + "/v1/knowledge/ui-token", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ shared_secret: secret }),
+        });
+        let j = {};
+        try { j = await r.json(); } catch (_) {}
+        if (r.status === 503) {
+          log("服务端未启用：请在 .env 设置 NEXUS_KNOWLEDGE_UPLOAD_UI_SHARED_SECRET 后重启 Nexus。", "err");
+          return;
+        }
+        if (!r.ok) {
+          log("HTTP " + r.status + "\n\n" + JSON.stringify(j, null, 2), "err");
+          return;
+        }
+        if (!j.access_token) {
+          log("响应无 access_token：" + JSON.stringify(j, null, 2), "err");
+          return;
+        }
+        jwtInput.value = j.access_token;
+        persistJwtToStorage();
+        log("已换取 JWT 并写入本机保存（expires_in 秒：" + (j.expires_in || "?") + "）。", "ok");
+      } catch (e) {
+        log(String(e), "err");
+      }
+    });
+
+    drop.addEventListener("click", () => fileInput.click());
+    drop.addEventListener("keydown", (e) => { if (e.key === "Enter") fileInput.click(); });
+    ["dragenter","dragover"].forEach((ev) => {
+      drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("drag"); });
+    });
+    ["dragleave","drop"].forEach((ev) => {
+      drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("drag"); });
+    });
+    drop.addEventListener("drop", (e) => {
+      const fl = Array.from(e.dataTransfer.files || []);
+      if (fl.length) pick(fl);
+    });
+    fileInput.addEventListener("change", () => {
+      const fl = Array.from(fileInput.files || []);
+      if (fl.length) pick(fl);
+    });
+    function pick(fl) {
+      selectedFiles = fl;
+      fname.textContent = fl.map(f => f.name + " (" + (f.size/1024).toFixed(1) + " KB)").join(" · ");
+      btnUp.disabled = fl.length !== 1;
+      btnBatch.disabled = fl.length === 0;
+    }
+
+    btnStats.addEventListener("click", async () => {
+      try {
+        const r = await fetch(apiRoot() + "/v1/knowledge/stats", { headers: authHeaders() });
+        const j = await r.json();
+        log(JSON.stringify(j, null, 2), r.ok ? "ok" : "err");
+      } catch (e) {
+        log(String(e), "err");
+      }
+    });
+
+    btnUp.addEventListener("click", async () => {
+      if (selectedFiles.length !== 1) return;
+      const f = selectedFiles[0];
+      const fd = new FormData();
+      fd.append("file", f, f.name);
+      const tg = (tagsInput.value || "").trim();
+      if (tg) fd.append("tags", tg);
+      btnUp.disabled = true;
+      btnBatch.disabled = true;
+      log("上传中…", "");
+      try {
+        const r = await fetch(apiRoot() + "/v1/knowledge/documents", {
+          method: "POST",
+          headers: authHeaders(),
+          body: fd,
+        });
+        const text = await r.text();
+        let pretty = text;
+        try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
+        log("HTTP " + r.status + "\n\n" + pretty, r.ok ? "ok" : "err");
+        if (r.ok) persistJwtToStorage();
+      } catch (e) {
+        log(String(e), "err");
+      } finally {
+        btnUp.disabled = selectedFiles.length !== 1;
+        btnBatch.disabled = selectedFiles.length === 0;
+      }
+    });
+
+    btnBatch.addEventListener("click", async () => {
+      if (!selectedFiles.length) return;
+      const fd = new FormData();
+      for (const f of selectedFiles) {
+        fd.append("files", f, f.name);
+      }
+      const tg = (tagsInput.value || "").trim();
+      if (tg) fd.append("tags", tg);
+      btnUp.disabled = true;
+      btnBatch.disabled = true;
+      log("批量上传中…", "");
+      try {
+        const r = await fetch(apiRoot() + "/v1/knowledge/batch", {
+          method: "POST",
+          headers: authHeaders(),
+          body: fd,
+        });
+        const text = await r.text();
+        let pretty = text;
+        try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
+        log("HTTP " + r.status + "\n\n" + pretty, r.ok ? "ok" : "err");
+        if (r.ok) persistJwtToStorage();
+      } catch (e) {
+        log(String(e), "err");
+      } finally {
+        btnUp.disabled = selectedFiles.length !== 1;
+        btnBatch.disabled = selectedFiles.length === 0;
+      }
+    });
+  </script>
+</body>
+</html>

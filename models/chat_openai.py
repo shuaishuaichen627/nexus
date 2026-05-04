@@ -45,6 +45,10 @@ class ChatCompletionRequest(BaseModel):
     response_format: Any | None = None
     seed: int | None = None
     parallel_tool_calls: bool | None = None
+    nexus_chat_id: str | None = Field(
+        default=None,
+        description="可选；服务端答缓存与 LiteLLM user 的会话维度；不传则用 JWT sub",
+    )
 
     @field_validator("model", mode="before")
     @classmethod

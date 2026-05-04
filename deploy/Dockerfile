@@ -14,6 +14,6 @@ COPY . .
 # 审计日志目录（可用 NEXUS_AUDIT_LOG_PATH=/app/var/nexus_audit.log 覆盖）
 RUN mkdir -p /app/var
 
-EXPOSE 8000
+EXPOSE 8001
 
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]

@@ -107,6 +107,12 @@ def main() -> int:
         return 3
 
     print("\n=== Optional: POST encrypted p2p sample to local /webhook/feishu ===")
+    if not s.feishu_http_webhook_enabled:
+        print(
+            "SKIP: NEXUS_FEISHU_HTTP_WEBHOOK_ENABLED=false（默认长连接）。"
+            "若要测 HTTP 回调，在 .env 中设为 true 并重启后再运行本脚本。"
+        )
+        return 0
     port = str(s.http_listen_port)
     try:
         from cryptography.hazmat.backends import default_backend

@@ -2,12 +2,14 @@
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import redis.asyncio as redis
 from fastapi import FastAPI
 
 from api.routes import health
 from api.chat import router as chat_router
+from api.knowledge import router as knowledge_router
 from api.webhook import router as webhook_router
 from core.config import DOTENV_PATH, get_settings
 from core.exceptions import register_exception_handlers
@@ -27,6 +29,19 @@ async def lifespan(app: FastAPI):
         bool((settings.feishu_app_id or "").strip()),
         settings.http_listen_port,
     )
+    import services.knowledge_service as _knowledge_service_mod
+
+    _log.info(
+        "knowledge_service loaded from %s (if ingest errors mismatch disk, restart uvicorn)",
+        _knowledge_service_mod.__file__,
+    )
+    if settings.rag_enabled and (settings.rag_chroma_persist_dir or "").strip():
+        _rp = Path(settings.rag_chroma_persist_dir)
+        _log.info(
+            "rag_chroma_persist_dir=%s exists=%s",
+            settings.rag_chroma_persist_dir,
+            _rp.is_dir(),
+        )
     redis_client = redis.from_url(
         str(settings.redis_url),
         encoding="utf-8",
@@ -49,6 +64,7 @@ def create_app() -> FastAPI:
     register_exception_handlers(app)
     app.include_router(health.router, tags=["health"])
     app.include_router(chat_router)
+    app.include_router(knowledge_router)
     app.include_router(webhook_router)
     return app
 

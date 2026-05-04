@@ -1,12 +1,12 @@
 # Nexus Gateway
 
-企业向 AI 网关：FastAPI + LangGraph（LiteLLM）+ 可选飞书长连接 / HTTP 回调。
+企业向 AI 网关：FastAPI + LangGraph（LiteLLM）+ 飞书默认 **长连接**（可选 HTTP 事件推送）。
 
 ## 目录结构
 
 | 路径 | 说明 |
 |------|------|
-| `main.py` | FastAPI 入口（健康检查、SSE 聊天、飞书 HTTP Webhook） |
+| `main.py` | FastAPI 入口（健康检查、SSE 聊天、飞书可选 HTTP Webhook） |
 | `api/` | 路由：`chat`（流式）、`webhook`（飞书） |
 | `core/` | 配置、安全、异常、护栏 |
 | `services/` | Agent 图、RAG、工具、飞书客户端、记忆、审计 |
@@ -19,8 +19,18 @@
 1. 复制 `.env.example` → `.env`，填写 OpenAI 兼容地址与 Key、Redis 等。  
 2. `pip install -r requirements.txt`  
 3. 启动 API：`python main.py`（端口见 `NEXUS_HTTP_LISTEN_PORT`）。  
-4. 飞书 **长连接**：另开终端 `python scripts/feishu_ws_worker.py`（控制台须选长连接并订阅 `im.message.receive_v1`）。  
-5. 使用 **LiteLLM 网关**时：见 `gateway/README.md`。
+4. 飞书 **默认长连接**：另开终端 `python scripts/feishu_ws_worker.py`（开发者后台选「长连接」并订阅 `im.message.receive_v1`；勿再填 HTTP 请求网址，或设 `NEXUS_FEISHU_HTTP_WEBHOOK_ENABLED=true` 才处理 POST `/webhook/feishu`）。  
+5. **答缓存**需可写的 `NEXUS_REDIS_URL`；HTTP 聊天可在 JSON 中加 `nexus_chat_id` 作为会话维度（不传则用 JWT `sub`）。  
+6. 使用 **LiteLLM 网关**时：见 `gateway/README.md`。
+
+## 自动化测试
+
+```bash
+pip install pytest
+python -m pytest tests/ -q
+```
+
+新增或修改 `api/`、`services/`、`core/` 等行为时请在 `tests/` 补充用例（约定见 `.cursor/rules/nexus-automated-tests.mdc`）。
 
 ## 脚本速查
 

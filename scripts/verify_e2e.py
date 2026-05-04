@@ -18,12 +18,12 @@ os.environ.setdefault("NEXUS_RATE_LIMIT_FAIL_OPEN", "true")
 import redis.asyncio as redis
 from fastapi.testclient import TestClient
 
-from core.config import get_settings
+from core.config import Settings, get_settings
 from core.guardrails import input_blocked_reason
 from core.security import create_access_token, decode_access_token
 from main import app
 from services.memory_service import MemoryService
-from services.rag_service import get_rag_service
+from services.rag_service import RAGService
 
 
 def _parse_sse_events(body: str) -> list[dict]:
@@ -43,7 +43,13 @@ def _parse_sse_events(body: str) -> list[dict]:
 
 def main() -> int:
     print("== 1) RAG hybrid (Chroma + BM25 + RRF) ==")
-    rag = get_rag_service()
+    s_rag = Settings.model_construct(
+        rag_enabled=True,
+        rag_embedding_provider="chroma_default",
+        rag_chroma_persist_dir=None,
+        rag_collection_name="nexus_e2e_smoke",
+    )
+    rag = RAGService(s_rag)
     hits = rag.hybrid_search("离职账号", top_k=2)
     assert hits, "RAG should return hits"
     print("   top_id:", hits[0]["id"])

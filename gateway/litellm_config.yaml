@@ -28,4 +28,11 @@ router_settings:
 # 3. Global LiteLLM settings
 # ========================================================
 litellm_settings:
-  cache: false
+  # 网关层：对「相同 OpenAI 请求体」的 completion 做 Redis 缓存（与 Nexus 业务缓存策略不同）
+  cache: true
+  cache_params:
+    type: redis
+    host: litellm-redis
+    port: 6379
+    ttl: 600
+    namespace: litellm.proxy_response_cache

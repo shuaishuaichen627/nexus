@@ -12,10 +12,10 @@
   Quick Tunnel hostname changes each run unless you use a named Cloudflare tunnel.
 
 .PARAMETER Port
-  Local port where Nexus listens (default 8000).
+  Local port where Nexus listens (default 8001).
 #>
 param(
-    [int] $Port = 8000
+    [int] $Port = 8001
 )
 
 if ($env:NEXUS_HTTP_LISTEN_PORT -match '^\d+$') {
