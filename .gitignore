@@ -1,0 +1,26 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.idea/
+.vscode/
+
+gateway/.env
+nexus_audit.log
+var/
+
+# Local binaries & dev tunnel / verify artifacts (regenerate anytime)
+tools/cloudflared.exe
+tools/.last_feishu_request_url.txt
+tools/*.err.log
+tools/*.out.log
+tools/_*.json

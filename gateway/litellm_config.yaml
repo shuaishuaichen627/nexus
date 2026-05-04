@@ -1,0 +1,31 @@
+# ========================================================
+# 1. Model list (Volcengine Ark via OpenAI-compatible API)
+# ========================================================
+model_list:
+  # Primary logical name for Nexus: model=smart-router
+  - model_name: smart-router
+    litellm_params:
+      model: openai/ep-20260417200322-r6nmk
+      api_key: 425d4577-34e0-43ef-8f32-eb3f81d8fdab
+      api_base: https://ark.cn-beijing.volces.com/api/v3
+
+  # Backup route (distinct model_name for router fallbacks)
+  - model_name: smart-router-backup
+    litellm_params:
+      model: openai/ep-20260413193216-p9gk7
+      api_key: 425d4577-34e0-43ef-8f32-eb3f81d8fdab
+      api_base: https://ark.cn-beijing.volces.com/api/v3
+
+# ========================================================
+# 2. Router
+# ========================================================
+router_settings:
+  fallbacks: [{"smart-router": ["smart-router-backup"]}]
+  num_retries: 2
+  timeout: 60
+
+# ========================================================
+# 3. Global LiteLLM settings
+# ========================================================
+litellm_settings:
+  cache: false

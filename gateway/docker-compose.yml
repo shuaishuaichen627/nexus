@@ -1,0 +1,43 @@
+# LiteLLM Proxy：统一出口、主备、Redis 状态与缓存（与 Nexus 进程分离）
+# 用法：在 gateway/ 目录执行  docker compose up -d
+# Nexus：NEXUS_OPENAI_BASE_URL=http://127.0.0.1:4000/v1 且 API Key 使用下方 LITELLM_MASTER_KEY
+
+services:
+  litellm-redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - litellm_redis_data:/data
+    networks: [litellm_net]
+
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    depends_on:
+      - litellm-redis
+    ports:
+      - "4000:4000"
+    env_file:
+      - .env
+    environment:
+      # Router / cache 与 LiteLLM 文档一致：可用 REDIS_URL
+      REDIS_URL: redis://litellm-redis:6379/0
+      STORE_MODEL_IN_DB: "false"
+    volumes:
+      - ./litellm_config.yaml:/app/config.yaml:ro
+    command:
+      [
+        "--config",
+        "/app/config.yaml",
+        "--port",
+        "4000",
+        "--num_workers",
+        "1",
+      ]
+    networks: [litellm_net]
+
+networks:
+  litellm_net:
+    name: nexus_litellm_net
+
+volumes:
+  litellm_redis_data:

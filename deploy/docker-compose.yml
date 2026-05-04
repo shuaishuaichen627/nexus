@@ -1,0 +1,42 @@
+# Nexus API + Redis（生产/预发一键起）
+# 在项目根目录执行:  docker compose -f deploy/docker-compose.yml up -d --build
+# 复制根 .env 并设置 NEXUS_REDIS_URL=redis://redis:6379/0（本文件已注入覆盖）
+
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - nexus_redis:/data
+    networks: [nexus_net]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  nexus-api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - ../.env
+    environment:
+      NEXUS_REDIS_URL: redis://redis:6379/0
+      NEXUS_AUDIT_LOG_PATH: /app/var/nexus_audit.log
+    volumes:
+      - nexus_audit:/app/var
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks: [nexus_net]
+
+networks:
+  nexus_net:
+    name: nexus_backend_net
+
+volumes:
+  nexus_redis:
+  nexus_audit:
